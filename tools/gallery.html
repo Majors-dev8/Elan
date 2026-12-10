@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Galerie des poses</title>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<style>
+body{font:12px sans-serif;margin:8px;background:#eef1f4}
+.g{display:grid;grid-template-columns:repeat(var(--cols,8),1fr);gap:6px}
+.c{background:#fff;border-radius:6px;padding:4px}
+.c img{width:100%;display:block}
+.c b{display:block;font-size:11px}
+</style></head><body><div class="g" id="g"></div>
+<script type="module">
+import { EXERCISES } from '../js/data/exercises.js';
+import { thumbnail } from '../js/coach/coach3d.js';
+const params = new URLSearchParams(location.search);
+const from = +(params.get('from')||0), to = +(params.get('to')||999);
+const only = params.get('ids')?.split(',');
+const g = document.getElementById('g'); g.style.setProperty('--cols', params.get('cols')||8);
+const list = EXERCISES.filter((e,i)=> only ? only.includes(e.id) : i>=from && i<to);
+for (const ex of list) {
+  ex.anim.frames.forEach((f, i) => {
+    const spec = { ...ex.anim, frames: [f] };
+    const url = thumbnail(ex.id + ':' + i, spec);
+    const d = document.createElement('div'); d.className='c';
+    d.innerHTML = `<img src="${url}"><b>${ex.id} #${i}</b>`;
+    g.appendChild(d);
+  });
+}
+document.body.dataset.done = '1';
+</script></body></html>
