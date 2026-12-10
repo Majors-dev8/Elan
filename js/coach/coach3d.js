@@ -1,6 +1,6 @@
-// Rendu 3D du coach avec three.js : mannequin d'athlète en volumes simples.
+// Rendu 3D du coach avec three.js : athlète en volumes galbés (bassin et buste articulés).
 import * as THREE from 'three';
-import { solve, poseAt, animBounds, SEG, vec } from './pose.js';
+import { solve, poseAt, animBounds, frameTime, SEG, vec } from './pose.js';
 
 const COLORS = {
   skin: 0xc98f6e,
@@ -51,10 +51,56 @@ function basis(mesh, x, y, z) {
   mesh.quaternion.setFromRotationMatrix(tmpM);
 }
 
+// Volume de révolution galbé : profil [rayon, t] avec t de 0 (début) à 1 (fin du segment).
+// La longueur réelle est appliquée par l'échelle Y ; les rayons restent absolus.
+function lathe(profile, material, segs = 22) {
+  const pts = profile.map(([r, t]) => new THREE.Vector2(r, t));
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, segs), material);
+  m.castShadow = true;
+  return m;
+}
+// Oriente un volume de a vers b, la section elliptique alignée sur `side` (latéral)
+function placeShape(mesh, a, b, side, depth = 1) {
+  const pa = V(a);
+  mesh.position.copy(pa);
+  const y = vec.sub(b, a);
+  const L = Math.hypot(...y) || 1e-6;
+  const yn = vec.mul(y, 1 / L);
+  let x = vec.sub(side, vec.mul(yn, vec.dot(side, yn)));
+  if (Math.hypot(...x) < 1e-4) x = Math.abs(yn[1]) < 0.9 ? vec.norm(vec.cross(yn, [0, 1, 0])) : [1, 0, 0];
+  x = vec.norm(x);
+  const z = vec.cross(x, yn);
+  basis(mesh, x, yn, z);
+  mesh.scale.set(1, L, depth);
+}
+// Ellipsoïde orienté (mains, chaussures)
+function placeEllipsoid(mesh, center, ax, ay, sx, sy, sz) {
+  mesh.position.copy(V(center));
+  const y = vec.norm(ay);
+  let x = vec.sub(ax, vec.mul(y, vec.dot(ax, y)));
+  if (Math.hypot(...x) < 1e-4) x = Math.abs(y[1]) < 0.9 ? vec.cross(y, [0, 1, 0]) : [1, 0, 0];
+  x = vec.norm(x);
+  basis(mesh, x, y, vec.cross(x, y));
+  mesh.scale.set(sx, sy, sz);
+}
+
+// Profils anatomiques (rayon en m, position relative le long du segment)
+const PROFILE = {
+  // bassin (le long du bas du dos, depuis l'articulation des hanches)
+  pelvis: [[0.001, -0.5], [0.085, -0.46], [0.13, -0.3], [0.148, -0.05], [0.146, 0.2], [0.132, 0.5], [0.12, 0.8], [0.117, 1], [0.001, 1.02]],
+  // buste (depuis la taille jusqu'au cou)
+  chest: [[0.001, -0.25], [0.117, -0.22], [0.115, 0], [0.122, 0.2], [0.14, 0.42], [0.154, 0.64], [0.158, 0.8], [0.142, 0.92], [0.095, 1.02], [0.001, 1.06]],
+  upper: [[0.001, -0.08], [0.05, -0.04], [0.054, 0.12], [0.052, 0.4], [0.046, 0.72], [0.04, 0.95], [0.001, 1.05]],
+  fore: [[0.001, -0.06], [0.04, -0.02], [0.043, 0.22], [0.04, 0.45], [0.032, 0.78], [0.026, 0.98], [0.001, 1.04]],
+  thigh: [[0.001, -0.12], [0.075, -0.08], [0.09, 0.08], [0.087, 0.3], [0.078, 0.6], [0.064, 0.86], [0.056, 0.98], [0.001, 1.06]],
+  shin: [[0.001, -0.06], [0.054, -0.02], [0.058, 0.12], [0.061, 0.28], [0.052, 0.55], [0.04, 0.85], [0.036, 0.98], [0.001, 1.04]],
+  neck: [[0.001, -0.1], [0.05, -0.05], [0.046, 0.3], [0.044, 0.8], [0.001, 1.05]],
+};
+
 function buildBody() {
   const g = new THREE.Group();
-  const skin = mat(COLORS.skin, { roughness: 0.55 });
-  const top = mat(COLORS.top, { roughness: 0.8 });
+  const skin = mat(COLORS.skin, { roughness: 0.5 });
+  const top = mat(COLORS.top, { roughness: 0.82 });
   const legs = mat(COLORS.legs, { roughness: 0.7 });
   const shoe = mat(COLORS.shoe, { roughness: 0.5 });
   const sole = mat(COLORS.sole, { roughness: 0.5 });
@@ -62,36 +108,32 @@ function buildBody() {
   const stripe = mat(COLORS.stripe, { roughness: 0.6 });
 
   const b = {};
-  // Buste : profil tourné (taille marquée, épaules larges), aplati en profondeur
-  const prof = [
-    [0.001, 0.05], [0.118, 0.06], [0.125, 0.12], [0.118, 0.2], [0.13, 0.3],
-    [0.152, 0.4], [0.16, 0.46], [0.14, 0.51], [0.085, 0.55], [0.001, 0.56],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  b.torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), top);
-  b.torso.castShadow = true;
-  b.band = new THREE.Mesh(new THREE.CylinderGeometry(0.121, 0.124, 0.035, 28, 1, true), stripe);
-  b.pelvis = sphere(1, legs, 24, 16);
-  b.neck = capsule(0.045, 0.07, skin);
-  b.head = sphere(SEG.head, skin, 26, 20);
-  b.hair = new THREE.Mesh(new THREE.SphereGeometry(SEG.head * 1.06, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hair);
+  b.pelvis = lathe(PROFILE.pelvis, legs, 28);
+  b.chest = lathe(PROFILE.chest, top, 30);
+  b.band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 30, 1, true), stripe);
+  b.neck = lathe(PROFILE.neck, skin, 16);
+  b.head = sphere(SEG.head, skin, 28, 22);
+  b.hair = new THREE.Mesh(new THREE.SphereGeometry(SEG.head * 1.06, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hair);
   b.hair.castShadow = true;
   b.bun = sphere(0.045, hair);
   b.nose = sphere(0.02, skin, 10, 8);
   const side = () => ({
-    shoulder: sphere(0.07, top),
-    upper: capsule(0.054, SEG.upper, skin),
-    elbow: sphere(0.047, skin),
-    fore: capsule(0.044, SEG.fore, skin),
-    hand: sphere(0.046, skin),
-    thigh: capsule(0.086, SEG.thigh, legs),
-    knee: sphere(0.064, legs),
-    shin: capsule(0.06, SEG.shin, legs),
-    foot: capsule(0.045, SEG.foot * 0.85, shoe),
-    sole: capsule(0.03, SEG.foot * 0.7, sole),
+    shoulder: sphere(0.066, skin, 20, 16),
+    upper: lathe(PROFILE.upper, skin),
+    elbow: sphere(0.041, skin, 16, 12),
+    fore: lathe(PROFILE.fore, skin),
+    hand: sphere(1, skin, 16, 12),
+    thumb: capsule(0.014, 0.035, skin),
+    thigh: lathe(PROFILE.thigh, legs),
+    knee: sphere(0.057, legs, 18, 14),
+    shin: lathe(PROFILE.shin, legs),
+    ankle: sphere(0.036, legs, 12, 10),
+    foot: sphere(1, shoe, 20, 14),
+    sole: sphere(1, sole, 20, 10),
   });
   b.s1 = side();
   b.s2 = side();
-  for (const k of ['torso', 'band', 'pelvis', 'neck', 'head', 'hair', 'bun', 'nose']) g.add(b[k]);
+  for (const k of ['pelvis', 'chest', 'band', 'neck', 'head', 'hair', 'bun', 'nose']) g.add(b[k]);
   for (const s of [b.s1, b.s2]) for (const k in s) g.add(s[k]);
   g.userData.parts = b;
   return g;
@@ -99,51 +141,63 @@ function buildBody() {
 
 function updateBody(g, s) {
   const b = g.userData.parts;
-  const hip = s.hip, neck = s.neck;
-  // buste
-  b.torso.position.set(hip[0], hip[1], hip[2]);
-  basis(b.torso, s.fwd, s.up, s.lat);
-  b.torso.scale.set(0.68, 1, 1);
-  b.band.position.copy(V(vec.add(hip, vec.mul(s.up, 0.075))));
-  const fwd0 = vec.norm(vec.cross(s.up, s.lat0));
-  basis(b.band, fwd0, s.up, s.lat0);
-  b.band.scale.set(0.7, 1, 1);
-  b.pelvis.position.copy(V(vec.add(hip, vec.mul(s.up, 0.035))));
-  basis(b.pelvis, fwd0, s.up, s.lat0);
-  b.pelvis.scale.set(0.11, 0.105, 0.158);
+  const { hip, waist, neck } = s;
+  // bassin (suit le bas du dos) et buste (suit le haut du dos) : la colonne peut se courber
+  placeShape(b.pelvis, hip, waist, s.lat0, 0.72);
+  b.pelvis.scale.y = SEG.lumbar;
+  placeShape(b.chest, waist, neck, s.lat, 0.66);
+  // ceinture du legging, au-dessus du bassin
+  const fwd0 = vec.norm(vec.cross(s.pup, s.lat0));
+  b.band.position.copy(V(vec.add(hip, vec.mul(s.pup, SEG.lumbar * 0.86))));
+  basis(b.band, fwd0, s.pup, s.lat0);
+  b.band.scale.set(0.118 * 0.73, 0.03, 0.121);
   // cou et tête
-  const headBase = vec.add(neck, vec.mul(s.headUp, 0.02));
-  placeSeg(b.neck, headBase, vec.add(neck, vec.mul(s.headUp, 0.1)));
+  placeShape(b.neck, vec.add(neck, vec.mul(s.headUp, -0.03)), vec.add(neck, vec.mul(s.headUp, 0.11)), s.lat, 0.95);
   b.head.position.copy(V(s.head));
   const hf = vec.norm(vec.cross(s.headUp, s.lat));
   basis(b.head, hf, s.headUp, s.lat);
-  b.head.scale.set(1, 1.1, 0.92);
+  b.head.scale.set(1, 1.1, 0.9);
   b.hair.position.copy(V(vec.add(s.head, vec.add(vec.mul(hf, -0.012), vec.mul(s.headUp, 0.012)))));
   // la calotte couvre le dessus et l'arrière du crâne
   const hairUp = vec.norm(vec.add(s.headUp, vec.mul(hf, -0.55)));
   basis(b.hair, vec.norm(vec.cross(hairUp, s.lat)), hairUp, s.lat);
-  b.hair.scale.set(1.02, 1.05, 0.95);
+  b.hair.scale.set(1.02, 1.05, 0.93);
   b.bun.position.copy(V(vec.add(s.head, vec.add(vec.mul(hf, -0.11), vec.mul(s.headUp, 0.05)))));
-  b.nose.position.copy(V(vec.add(s.head, vec.add(vec.mul(hf, 0.104), vec.mul(s.headUp, -0.01)))));
+  b.nose.position.copy(V(vec.add(s.head, vec.add(vec.mul(hf, 0.1), vec.mul(s.headUp, -0.01)))));
   // membres
-  const limbs = (parts, arm, leg) => {
-    parts.shoulder.position.copy(V(arm[0]));
-    placeSeg(parts.upper, arm[0], arm[1]);
+  const limbs = (parts, arm, leg, sgn) => {
+    const lat = vec.mul(s.lat, sgn), lat0 = vec.mul(s.lat0, sgn);
+    parts.shoulder.position.copy(V(vec.add(arm[0], vec.mul(s.up, -0.005))));
+    parts.shoulder.scale.set(1, 1, 1);
+    placeShape(parts.upper, arm[0], arm[1], lat, 0.92);
     parts.elbow.position.copy(V(arm[1]));
-    placeSeg(parts.fore, arm[1], arm[2]);
+    placeShape(parts.fore, arm[1], arm[2], lat, 0.85);
+    // main : paume tournée vers le corps, pouce vers l'avant
     const fd = vec.norm(vec.sub(arm[2], arm[1]));
-    parts.hand.position.copy(V(vec.add(arm[2], vec.mul(fd, 0.035))));
-    placeSeg(parts.thigh, leg[0], leg[1]);
+    const palm = vec.norm(vec.sub(lat, vec.mul(fd, vec.dot(lat, fd))));
+    placeEllipsoid(parts.hand, vec.add(arm[2], vec.mul(fd, 0.055)), vec.cross(fd, palm), fd, 0.04, 0.068, 0.022);
+    const th = vec.norm(vec.cross(palm, fd));
+    const tb = vec.add(arm[2], vec.add(vec.mul(fd, 0.02), vec.mul(th, 0.03)));
+    placeSeg(parts.thumb, tb, vec.add(tb, vec.mul(vec.norm(vec.add(fd, th)), 0.045)));
+    placeShape(parts.thigh, leg[0], leg[1], lat0, 1);
     parts.knee.position.copy(V(leg[1]));
-    placeSeg(parts.shin, leg[1], leg[2]);
+    placeShape(parts.shin, leg[1], leg[2], lat0, 1);
+    parts.ankle.position.copy(V(leg[2]));
+    // chaussure : du talon à la pointe, semelle dessous
     const fdir = vec.norm(vec.sub(leg[3], leg[2]));
-    const heel = vec.sub(leg[2], vec.mul(fdir, 0.035));
-    placeSeg(parts.foot, heel, vec.sub(leg[3], vec.mul(fdir, 0.02)));
-    const down = vec.norm(vec.sub(leg[1], leg[2]));
-    placeSeg(parts.sole, vec.sub(heel, vec.mul(down, 0.025)), vec.sub(vec.sub(leg[3], vec.mul(fdir, 0.03)), vec.mul(down, 0.025)));
+    const shinUp = vec.norm(vec.sub(leg[1], leg[2]));
+    let footUp = vec.sub(shinUp, vec.mul(fdir, vec.dot(shinUp, fdir)));
+    footUp = Math.hypot(...footUp) < 1e-3 ? [0, 1, 0] : vec.norm(footUp);
+    const heel = vec.sub(leg[2], vec.mul(fdir, 0.045));
+    const toe = vec.add(leg[3], vec.mul(fdir, 0.015));
+    const c = vec.mul(vec.add(heel, toe), 0.5);
+    const half = Math.hypot(...vec.sub(toe, heel)) / 2;
+    const fside = vec.cross(fdir, footUp);
+    placeEllipsoid(parts.foot, vec.add(c, vec.mul(footUp, -0.004)), fside, fdir, 0.046, half, 0.04);
+    placeEllipsoid(parts.sole, vec.add(c, vec.mul(footUp, -0.03)), fside, fdir, 0.048, half * 1.02, 0.014);
   };
-  limbs(b.s1, s.arm1, s.leg1);
-  limbs(b.s2, s.arm2, s.leg2);
+  limbs(b.s1, s.arm1, s.leg1, 1);
+  limbs(b.s2, s.arm2, s.leg2, -1);
 }
 
 // ---------- Accessoires ----------
@@ -475,12 +529,9 @@ export function thumbnail(id, spec) {
     thumbCoach.renderer.setPixelRatio(1.5);
   }
   thumbCoach.setExercise(spec);
-  const key = spec.key ?? (spec.frames.length > 1 ? 1 : 0);
   // pose clé : on se place sur l'image la plus parlante
-  const n = spec.frames.length;
-  const dur = spec.dur || 1.6;
-  const seqLen = spec.loop ? n : Math.max(1, 2 * n - 2);
-  thumbCoach.time = (key / seqLen) * dur;
+  const key = spec.key ?? (spec.frames.length > 1 ? 1 : 0);
+  thumbCoach.time = frameTime(spec, key);
   thumbCoach._frame();
   thumbCoach._render();
   const url = thumbCoach.canvas.toDataURL('image/png');

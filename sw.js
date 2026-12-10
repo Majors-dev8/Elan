@@ -1,7 +1,7 @@
 // Service worker d'Élan : l'appli entière est mise en cache à l'installation
 // et fonctionne ensuite sans réseau. VERSION et ASSETS sont réécrits par
 // `npm run sw` (tools/build-sw.js) : ne pas les modifier à la main.
-const VERSION = '844fb5d517';
+const VERSION = '9911598e8d';
 const ASSETS = [
   './',
   './css/app.css',
@@ -17,6 +17,7 @@ const ASSETS = [
   './icons/maskable-512.png',
   './index.html',
   './js/coach/coach3d.js',
+  './js/coach/form.js',
   './js/coach/pose.js',
   './js/data/exercises.js',
   './js/engine/generator.js',

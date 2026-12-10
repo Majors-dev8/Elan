@@ -23,20 +23,23 @@ function segDist(p1, q1, p2, q2) {
   return [best, bi, bj];
 }
 
-// pénétration d'un point (rayon r) dans le buste elliptique
+// pénétration d'un point (rayon r) dans le buste elliptique (deux tronçons : bassin → taille → cou)
 function torsoDepth(s, pt, r) {
-  const axis = sub(s.neck, s.hip);
-  const L = Math.hypot(...axis);
-  const u = mul(axis, 1 / L);
-  const v = sub(pt, s.hip);
-  const t = dot(v, u);
-  if (t < 0.02 || t > L + 0.02) return 0;
-  const lat = norm(s.lat);
-  const fwd = norm(cross(u, lat));
-  const rl = 0.135 + r, rf = 0.135 * 0.7 + r;
-  const x = dot(v, lat) / rl, y = dot(v, fwd) / rf;
-  const q = x * x + y * y;
-  return q < 1 ? 1 - Math.sqrt(q) : 0;
+  const part = (p0, p1, first, last) => {
+    const axis = sub(p1, p0);
+    const L = Math.hypot(...axis);
+    const u = mul(axis, 1 / L);
+    const v = sub(pt, p0);
+    const t = dot(v, u);
+    if ((first && t < 0.02) || (!first && t < 0) || (last && t > L + 0.02) || (!last && t > L)) return 0;
+    const lat = norm(s.lat);
+    const fwd = norm(cross(u, lat));
+    const rl = 0.135 + r, rf = 0.135 * 0.7 + r;
+    const x = dot(v, lat) / rl, y = dot(v, fwd) / rf;
+    const q = x * x + y * y;
+    return q < 1 ? 1 - Math.sqrt(q) : 0;
+  };
+  return Math.max(part(s.hip, s.waist, true, false), part(s.waist, s.neck, false, true));
 }
 
 function issues(ex, pose, s) {

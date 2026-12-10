@@ -10,7 +10,7 @@
 // side   : exercice unilatéral → on change de côté à mi-temps
 // anim   : animation du coach 3D (voir js/coach/pose.js)
 
-import { handsOnFloor, withHands, keepHands, keepFeet, reachLeg, rawPose, floorOf } from '../coach/pose.js';
+import { handsOnFloor, withHands, keepHands, keepFeet, reachLeg, rawPose, floorOf, autoTempo } from '../coach/pose.js';
 
 // ---- Poses de base réutilisées ----
 // Les poses de bras « attachées au corps » (hanches, poitrine, épaules, tête) sont
@@ -32,8 +32,8 @@ const QUAD = { t: 76, ...arms(0, 0), A1: 4, A2: 4, ...legs(0, -90), f1: -92, f2:
 const SUPINE = { t: -90, ...arms(90, 90), A1: 10, A2: 10, ...legs(90, 90) };
 const SUPINE_KNEES = { t: -90, ...arms(90, 90), A1: 12, A2: 12, ...legs(140, -15), L1: 6, L2: 6 };
 const PRONE = { t: 90, ...arms(-88, -88), A1: 8, A2: 8, ...legs(-90, -90), f1: -150, f2: -150 };
-const SQUAT = { t: 42, ...legs(88, -28), L1: 13, L2: 13, K1: 4, K2: 4 };
-const HALF_SQUAT = { t: 22, ...legs(48, -26), L1: 10, L2: 10 };
+const SQUAT = { t: 42, ...legs(88, -28), L1: 13, L2: 13, K1: 4, K2: 4, f1: 90, f2: 90 }; // talons au sol
+const HALF_SQUAT = { t: 22, ...legs(48, -26), L1: 10, L2: 10, f1: 90, f2: 90 };
 const LUNGE = { t: 2, l1: 84, k1: -2, l2: -26, k2: -96, f2: -8 };
 const HINGE = { t: 72, ...legs(14, -10) };
 const STAND_TALL = { ...legs(0, 0) };
@@ -53,15 +53,15 @@ const WGS_LOW = handsOnFloor(WGS_LEGS, { x: 0.62, z: -0.02, pole: [-0.3, 0, 1] }
 const WGS_MID = { ...keepHands(WGS_LOW, { ...WGS_LEGS, w: 28 }, [-0.3, 0, 1]), a1: 30, e1: 40, A1: 78, E1: 82, ar1: 0 };
 const WGS_OPEN = { ...keepHands(WGS_LOW, { ...WGS_LEGS, w: 55 }, [-0.3, 0, 1]), ar1: 1, a1: 90, e1: 90, A1: 88, E1: 88, ar2: 0 };
 // bras tendus qui pendent des épaules, mains rapprochées (soulevés de terre)
-const hangHands = (pose, z = 0.08) => {
+const hangHands = (pose, z = 0.08, dx = 0.02) => {
   const s = rawPose(pose);
-  const t1 = [s.arm1[0][0] + 0.02, s.arm1[0][1] - 0.555, z], t2 = [s.arm2[0][0] + 0.02, s.arm2[0][1] - 0.555, -z];
+  const t1 = [s.arm1[0][0] + dx, s.arm1[0][1] - 0.54, z], t2 = [s.arm2[0][0] + dx, s.arm2[0][1] - 0.54, -z];
   return withHands(pose, { h1: t1, h2: t2, pole: [0, 0, 1] });
 };
 // posture de l'enfant, genoux écartés : le buste descend entre les cuisses, bras allongés devant
 const CHILD = handsOnFloor({ t: 93, ...legs(78, -90), L1: 30, L2: 30, K1: -26, K2: -26, f1: -95, f2: -95 }, { x: 1.0, z: 0.15, pole: [0.2, 1, 0] });
 // cobra : bassin au sol, poitrine relevée, mains sous les épaules
-const COBRA = handsOnFloor({ t: 42, h: -14, ...legs(-91, -91), f1: -95, f2: -95, L1: 5, L2: 5 }, { x: 0.37, z: 0.22, pole: [-1, 0.3, 0.5] });
+const COBRA = handsOnFloor({ lt: 86, t: 34, h: -14, ...legs(-91, -91), f1: -95, f2: -95, L1: 5, L2: 5 }, { x: 0.37, z: 0.22, pole: [-1, 0.3, 0.5] });
 // étirement des fessiers : cheville droite sur le genou gauche, mains derrière la cuisse gauche
 const FIG4_LEGS = { t: -90, l2: 198, k2: 100, l1: 213, k1: 135, L1: 25, K1: -60 };
 const FIG4 = withHands(FIG4_LEGS, { h1: [-0.01, 0.25, -0.04], h2: [-0.01, 0.25, -0.18], pole: [0, -0.3, 1] });
@@ -74,17 +74,24 @@ const HAM_STRETCH = (() => { const s = rawPose(HAM_LEGS); const a = s.leg1[2], b
 // pompes inclinées, mains sur la chaise
 const INCL_TOP = { t: 46, ...arms(4, 4), A1: 9, A2: 9, ...legs(-46, -46) };
 const INCL_LOW = keepHands(INCL_TOP, { t: 58, ...legs(-58, -58) }, [-0.75, 0.75, 0.4]);
+// descente du burpee : les mains partent vers l'avant avant de se poser (elles ne traversent pas les cuisses)
+const BURPEE_REACH = { t: 38, ...legs(56, -24), L1: 16, L2: 16, f1: 90, f2: 90, ...arms(62, 70), A1: 6, A2: 6 };
 const SQUAT_HANDS = handsOnFloor({ t: 66, ...legs(105, -32), L1: 24, L2: 24, K1: 6, K2: 6, h: 10 }, { x: 0.6, z: 0.13, pole: [-0.3, 0, 1] });
 
+// pont fessier : en haut, omoplates au sol et épaules–bassin–genoux alignés (résolu, voir tools/)
+const BRIDGE_TOP = { ...SUPINE_KNEES, t: -112, l1: 110, k1: 3, L1: 6, K1: 1.5, l2: 110, k2: 3, L2: 6, K2: 1.5, f1: 90, f2: 90, ...arms(80, 80) };
+const BRIDGE_LOW = keepFeet(BRIDGE_TOP, { ...SUPINE_KNEES, t: -90, f1: 90, f2: 90, ...arms(80, 80) }, [1, 1, 0.1]);
+const SL_BRIDGE_TOP = { ...BRIDGE_TOP, l2: 110, k2: 110, f2: 150 };
+const SL_BRIDGE_LOW = { ...BRIDGE_LOW, l2: BRIDGE_LOW.l1 + 4, k2: BRIDGE_LOW.l1 + 4, f2: BRIDGE_LOW.l1 + 44 };
 // ---- Poses des exercices ajoutés (contacts calculés, pas réglés à l'œil) ----
 // mains posées sur un mur devant les épaules, à distance d ; position du mur (anchor 'feet')
-const wallHands = (pose, d, dz = 0.06) => {
+const wallHands = (pose, d, dz = 0.06, dy = -0.03) => {
   const s = rawPose(pose); const [x, y, z] = s.arm1[0];
-  return withHands(pose, { h1: [x + d, y - 0.03, z + dz], h2: [x + d, y - 0.03, -z - dz], pole: [-0.2, -0.7, 1] });
+  return withHands(pose, { h1: [x + d, y + dy, z + dz], h2: [x + d, y + dy, -z - dz], pole: [-0.5, -1, 0.45] });
 };
 const wallX = (pose) => { const s = rawPose(pose); return s.arm1[2][0] - (s.leg1[2][0] + s.leg2[2][0]) / 2 + 0.07; };
-const WALL_TOP = wallHands({ t: 20, ...legs(-20, -20), f1: 84, f2: 84 }, 0.5);
-const WALL_LOW = keepHands(WALL_TOP, { t: 33, h: -6, ...legs(-33, -33), f1: 72, f2: 72 }, [-0.2, -0.7, 1]);
+const WALL_TOP = wallHands({ t: 20, ...legs(-20, -20), f1: 84, f2: 84 }, 0.52, 0.06, -0.16);
+const WALL_LOW = keepHands(WALL_TOP, { t: 33, h: -6, ...legs(-33, -33), f1: 72, f2: 72 }, [-0.5, -1, 0.45]);
 const CALF_STRETCH = wallHands({ t: 16, l1: 38, k1: 10, l2: -26, k2: -26, f1: 90, f2: 90, L1: 4, L2: 4 }, 0.42, 0.04);
 // hip thrust : haut du dos sur l'assise, pieds au sol ; en bas, épaules et pieds ne bougent pas
 const THRUST_TOP = { ...CHEST, t: -76, ...legs(88, -2), L1: 8, L2: 8, K1: 6, K2: 6, f1: 90, f2: 90 };
@@ -101,11 +108,11 @@ const SPLIT_TOP = (() => {
   const rel = (a) => [a[0] - H[0], a[1] - H[1], a[2]];
   return { ...base, ...reachLeg(base, 1, rel(a1), [1, 0, 0.05]), ...reachLeg(base, 2, rel(a2), [1, -0.6, 0.05]) };
 })();
-const BRIDGE_TOP = { ...SUPINE_KNEES, t: -113, ...legs(98, -16), ...arms(80, 80) };
+
 // gainage latéral sur les genoux : buste, bassin et genoux alignés, tibias vers l'arrière
 const KNEE_SIDE = { r: 66, a1: 0, e1: 90, A1: 0, E1: 0, a2: 180, e2: 180, A2: 0, E2: 0, l1: 0, k1: -90, L1: -66, K1: 0, f1: -95, l2: 0, k2: -90, L2: 66, K2: 0, f2: -95 };
 // touches de talons : épaules décollées, la main glisse jusqu'au talon du même côté
-const HEEL_BASE = { ...SUPINE_KNEES, t: -66, h: 8, ...legs(140, -15), L1: 14, L2: 14 };
+const HEEL_BASE = { ...SUPINE_KNEES, lt: -90, t: -60, h: 8, ...legs(140, -15), L1: 14, L2: 14 };
 const heelTap = (side) => {
   const pose = { ...HEEL_BASE, r: side * 22 };
   const s = rawPose(pose); const a = side > 0 ? s.leg1[2] : s.leg2[2]; const o = side > 0 ? s.arm2[0] : s.arm1[0];
@@ -184,7 +191,7 @@ export const EXERCISES = [
     cues: ['Dos gainé en planche', 'Atterris en douceur'],
     mistakes: ['Dos creusé en planche', 'Réception jambes tendues'],
     easier: 'step-back-burpee', harder: null,
-    anim: { view: 'three', anchor: 'hands', loop: true, dur: 3.0, hold: 0.1, key: 2, frames: [{ ...STAND_TALL }, { ...SQUAT_HANDS }, { ...PLANK }, { ...SQUAT_HANDS }, { ...UP, f1: 20, f2: 20, air: 0.16 }] },
+    anim: { view: 'three', anchor: 'hands', loop: true, dur: 3.0, hold: 0.1, key: 3, frames: [{ ...STAND_TALL }, BURPEE_REACH, { ...SQUAT_HANDS }, { ...PLANK }, { ...SQUAT_HANDS }, { ...UP, f1: 20, f2: 20, air: 0.16 }] },
   },
   {
     id: 'step-back-burpee', name: 'Burpee sans saut', cat: 'cardio', tags: ['cardio'], eq: 'none', impact: 'low', lvl: 1, met: 6.0,
@@ -193,7 +200,7 @@ export const EXERCISES = [
     cues: ['Planche bien alignée', 'Relève-toi complètement'],
     mistakes: ['Dos rond en descendant', 'Fesses en l\'air en planche'],
     easier: 'squat-reach', harder: 'burpees',
-    anim: { view: 'three', anchor: 'hands', loop: true, dur: 4.2, hold: 0.15, key: 2, frames: [{ ...STAND_TALL }, { ...SQUAT_HANDS }, { ...PLANK, l1: -50, k1: -50 }, { ...PLANK }, { ...SQUAT_HANDS }, { ...UP }] },
+    anim: { view: 'three', anchor: 'hands', loop: true, dur: 4.2, hold: 0.15, key: 3, frames: [{ ...STAND_TALL }, BURPEE_REACH, { ...SQUAT_HANDS }, { ...PLANK, l1: -50, k1: -50 }, { ...PLANK }, { ...SQUAT_HANDS }, { ...UP }] },
   },
   {
     id: 'squat-jumps', name: 'Squats sautés', cat: 'cardio', tags: ['cardio', 'plyo', 'squat'], eq: 'none', impact: 'high', lvl: 2, met: 8.0,
@@ -211,9 +218,11 @@ export const EXERCISES = [
     cues: ['Amortis sur la jambe d\'appui', 'Buste légèrement penché'],
     mistakes: ['Genou qui rentre à la réception', 'Sauts trop courts'],
     easier: 'skater-step', harder: null,
-    anim: { view: 'three', armsRel: true, dur: 1.2, hold: 0.12, frames: [
-      { t: 30, w: -14, l1: 38, k1: -22, L1: 6, l2: -18, k2: -72, L2: -16, a2: 72, e2: 96, A2: -18, E2: -32, a1: -42, e1: -24, A1: 14, E1: 10, dz: 0.28 },
-      { t: 30, w: 14, l2: 38, k2: -22, L2: 6, l1: -18, k1: -72, L1: -16, a1: 72, e1: 96, A1: -18, E1: -32, a2: -42, e2: -24, A2: 14, E2: 10, dz: -0.28 },
+    anim: { view: 'three', armsRel: true, dur: 1.5, hold: 0.06, loop: true, key: 0, frames: [
+      { t: 30, w: -14, l1: 38, k1: -22, L1: 6, l2: -18, k2: -72, L2: -16, K2: -16, a2: 72, e2: 96, A2: -18, E2: -32, a1: -42, e1: -24, A1: 14, E1: 10, dz: 0.28 },
+      { t: 16, ...legs(22, -26), L1: 5, L2: 5, f1: 60, f2: 60, a1: 20, e1: 60, a2: 20, e2: 60, A1: 10, A2: 10, air: 0.12 },
+      { t: 30, w: 14, l2: 38, k2: -22, L2: 6, l1: -18, k1: -72, L1: -16, K1: -16, a1: 72, e1: 96, A1: -18, E1: -32, a2: -42, e2: -24, A2: 14, E2: 10, dz: -0.28 },
+      { t: 16, ...legs(22, -26), L1: 5, L2: 5, f1: 60, f2: 60, a1: 20, e1: 60, a2: 20, e2: 60, A1: 10, A2: 10, air: 0.12 },
     ] },
   },
   {
@@ -223,9 +232,11 @@ export const EXERCISES = [
     cues: ['Grand pas', 'Pousse avec la jambe d\'appui'],
     mistakes: ['Genou qui dépasse vers l\'intérieur'],
     easier: 'step-jacks', harder: 'skaters',
-    anim: { view: 'three', armsRel: true, dur: 1.6, hold: 0.15, frames: [
-      { t: 24, w: -10, l1: 32, k1: -18, L1: 8, l2: -16, k2: -34, L2: -14, a2: 62, e2: 90, A2: -16, E2: -30, a1: -36, e1: -20, A1: 12, E1: 8, dz: 0.18 },
-      { t: 24, w: 10, l2: 32, k2: -18, L2: 8, l1: -16, k1: -34, L1: -14, a1: 62, e1: 90, A1: -16, E1: -30, a2: -36, e2: -20, A2: 12, E2: 8, dz: -0.18 },
+    anim: { view: 'three', armsRel: true, dur: 2.0, hold: 0.08, loop: true, key: 0, frames: [
+      { t: 24, w: -10, l1: 32, k1: -18, L1: 8, l2: -16, k2: -34, L2: -14, K2: -14, a2: 62, e2: 90, A2: -16, E2: -30, a1: -36, e1: -20, A1: 12, E1: 8, dz: 0.18 },
+      { t: 14, ...legs(20, -16), L1: 6, L2: 6, f1: 90, f2: 90, a1: 16, e1: 50, a2: 16, e2: 50, A1: 10, A2: 10 },
+      { t: 24, w: 10, l2: 32, k2: -18, L2: 8, l1: -16, k1: -34, L1: -14, K1: -14, a1: 62, e1: 90, A1: -16, E1: -30, a2: -36, e2: -20, A2: 12, E2: 8, dz: -0.18 },
+      { t: 14, ...legs(20, -16), L1: 6, L2: 6, f1: 90, f2: 90, a1: 16, e1: 50, a2: 16, e2: 50, A1: 10, A2: 10 },
     ] },
   },
   {
@@ -332,7 +343,7 @@ export const EXERCISES = [
     cues: ['Genoux au-dessus des orteils', 'Buste droit'],
     mistakes: ['Genoux qui rentrent', 'Buste qui plonge'],
     easier: 'squat', harder: 'squat-pulse',
-    anim: { view: 'front', dur: 2.4, hold: 0.15, frames: [{ ...CHEST, L1: 22, K1: 16, L2: 22, K2: 16 }, { ...CHEST, t: 10, l1: 52, L1: 52, k1: 0, K1: 6, l2: 52, L2: 52, k2: 0, K2: 6 }] },
+    anim: { view: 'front', dur: 2.4, hold: 0.15, frames: [{ ...CHEST, L1: 22, K1: 16, L2: 22, K2: 16 }, { ...CHEST, t: 10, l1: 60, L1: 52, k1: 0, K1: 6, l2: 60, L2: 52, k2: 0, K2: 6, f1: 90, f2: 90 }] },
   },
   {
     id: 'squat-pulse', name: 'Squat pulsé', cat: 'strength', tags: ['squat'], eq: 'none', impact: 'low', lvl: 2, met: 5.5,
@@ -386,7 +397,7 @@ export const EXERCISES = [
     cues: ['Serre les fessiers en haut', 'Côtes basses'],
     mistakes: ['Cambrer le bas du dos', 'Pousser avec les pointes'],
     easier: null, harder: 'hip-thrust',
-    anim: { view: 'side', anchor: 'feet', dur: 2.2, hold: 0.2, frames: [{ ...SUPINE_KNEES }, { ...SUPINE_KNEES, t: -113, ...legs(98, -16), ...arms(80, 80) }] },
+    anim: { view: 'side', anchor: 'feet', dur: 2.2, hold: 0.2, frames: [BRIDGE_LOW, BRIDGE_TOP] },
   },
   {
     id: 'single-leg-bridge', name: 'Pont fessier une jambe', cat: 'strength', tags: ['glute', 'hinge'], eq: 'none', impact: 'low', lvl: 2, met: 3.8, side: true,
@@ -395,7 +406,7 @@ export const EXERCISES = [
     cues: ['Bassin à niveau', 'Talon au sol'],
     mistakes: ['Bassin qui bascule'],
     easier: 'glute-bridge', harder: null,
-    anim: { view: 'side', anchor: 'foot1', dur: 2.2, hold: 0.2, frames: [{ ...SUPINE_KNEES, l2: 140, k2: 140 }, { ...SUPINE_KNEES, t: -113, l1: 98, k1: -16, l2: 120, k2: 120, ...arms(80, 80) }] },
+    anim: { view: 'side', anchor: 'foot1', dur: 2.2, hold: 0.2, frames: [SL_BRIDGE_LOW, SL_BRIDGE_TOP] },
   },
   {
     id: 'hip-thrust', name: 'Hip thrust sur chaise', cat: 'strength', tags: ['glute', 'hinge'], eq: 'chair', impact: 'low', lvl: 2, met: 4.0,
@@ -521,7 +532,7 @@ export const EXERCISES = [
     cues: ['Dos plat', 'Pousse le sol'],
     mistakes: ['Tirer avec le dos'],
     easier: 'good-morning', harder: 'kb-swing',
-    anim: { view: 'side', anchor: 'feet', dur: 2.4, hold: 0.15, props: ['kb'], frames: [hangHands({ L1: 12, L2: 12 }), hangHands({ t: 60, ...legs(58, -32), L1: 20, L2: 20, K1: 4, K2: 4 })] },
+    anim: { view: 'side', anchor: 'feet', dur: 2.4, hold: 0.15, props: ['kb'], frames: [hangHands({ L1: 12, L2: 12 }, 0.09, 0.15), hangHands({ t: 66, ...legs(34, -12), L1: 14, L2: 14, K1: 4, K2: 4, f1: 90, f2: 90 })] },
   },
   {
     id: 'band-squat', name: 'Squat élastique', cat: 'strength', tags: ['squat'], eq: 'band', impact: 'low', lvl: 1, met: 5.5,
@@ -555,11 +566,11 @@ export const EXERCISES = [
   {
     id: 'wall-push-up', name: 'Pompes au mur', cat: 'strength', tags: ['push'], eq: 'none', impact: 'low', lvl: 1, met: 3.0,
     muscles: ['Pectoraux', 'Triceps', 'Épaules'],
-    steps: ['Face à un mur, à un grand pas, mains à plat à hauteur d\'épaules.', 'Plie les coudes pour amener la poitrine vers le mur, corps gainé.', 'Repousse le mur jusqu\'à bras tendus.'],
+    steps: ['Face à un mur, à un grand pas, mains à plat à hauteur de poitrine.', 'Plie les coudes pour amener la poitrine vers le mur, corps gainé.', 'Repousse le mur jusqu\'à bras tendus.'],
     cues: ['Corps en planche', 'Coudes à 45° du corps'],
     mistakes: ['Fesses en arrière', 'Coudes écartés à l\'horizontale'],
     easier: null, harder: 'incline-push-up',
-    anim: { view: 'side', anchor: 'feet', dur: 2.0, hold: 0.12, wall: wallX(WALL_TOP), plant: { pole: [-0.2, -0.7, 1] }, frames: [WALL_TOP, WALL_LOW] },
+    anim: { view: 'side', anchor: 'feet', dur: 2.0, hold: 0.12, wall: wallX(WALL_TOP), plant: { pole: [-0.5, -1, 0.45] }, frames: [WALL_TOP, WALL_LOW] },
   },
   {
     id: 'knee-push-up', name: 'Pompes sur les genoux', cat: 'strength', tags: ['push'], eq: 'none', impact: 'low', lvl: 1, met: 3.5,
@@ -604,7 +615,7 @@ export const EXERCISES = [
     cues: ['Regard vers le sol', 'Serre les omoplates'],
     mistakes: ['Lever la tête vers le plafond'],
     easier: null, harder: 'swimmers',
-    anim: { view: 'three', dur: 2.2, hold: 0.25, frames: [{ ...PRONE, ...arms(92, 92), A1: 12, A2: 12 }, { ...PRONE, t: 80, ...arms(110, 112), A1: 12, A2: 12, ...legs(-100, -100) }] },
+    anim: { view: 'three', dur: 2.2, hold: 0.25, frames: [{ ...PRONE, ...arms(92, 92), A1: 12, A2: 12 }, { ...PRONE, lt: 90, t: 74, ...arms(110, 112), A1: 12, A2: 12, ...legs(-100, -100) }] },
   },
   {
     id: 'swimmers', name: 'Nageur', cat: 'strength', tags: ['pull'], eq: 'none', impact: 'low', lvl: 2, met: 3.5,
@@ -613,7 +624,7 @@ export const EXERCISES = [
     cues: ['Poitrine décollée', 'Battements rapides'],
     mistakes: ['Retomber au sol entre les battements'],
     easier: 'superman', harder: null,
-    anim: { view: 'three', dur: 0.8, hold: 0.05, frames: [{ ...PRONE, t: 82, a1: 116, e1: 116, a2: 100, e2: 100, A1: 12, A2: 12, l1: -94, k1: -94, l2: -104, k2: -104 }, { ...PRONE, t: 82, a2: 116, e2: 116, a1: 100, e1: 100, A1: 12, A2: 12, l2: -94, k2: -94, l1: -104, k1: -104 }] },
+    anim: { view: 'three', dur: 0.8, hold: 0.05, frames: [{ ...PRONE, lt: 90, t: 78, a1: 116, e1: 116, a2: 100, e2: 100, A1: 12, A2: 12, l1: -94, k1: -94, l2: -104, k2: -104 }, { ...PRONE, lt: 90, t: 78, a2: 116, e2: 116, a1: 100, e1: 100, A1: 12, A2: 12, l2: -94, k2: -94, l1: -104, k1: -104 }] },
   },
   {
     id: 'reverse-snow-angel', name: 'Anges inversés', cat: 'strength', tags: ['pull', 'shoulder'], eq: 'none', impact: 'low', lvl: 1, met: 3.0,
@@ -623,12 +634,12 @@ export const EXERCISES = [
     mistakes: ['Lever la tête et casser la nuque', 'Laisser retomber les bras'],
     easier: 'superman', harder: 'swimmers',
     anim: { view: 'three', dur: 4.0, hold: 0.12, loop: true, frames: [
-      { ...PRONE, t: 84, ar: 1, a1: -10, e1: -10, A1: 8, E1: 8, a2: -10, e2: -10, A2: 8, E2: 8 },
-      { ...PRONE, t: 84, ar: 1, a1: -12, e1: -12, A1: 82, E1: 82, a2: -12, e2: -12, A2: 82, E2: 82 },
-      { ...PRONE, t: 84, ar: 1, a1: -168, e1: -168, A1: 82, E1: 82, a2: -168, e2: -168, A2: 82, E2: 82 },
-      { ...PRONE, t: 84, ar: 1, a1: -170, e1: -170, A1: 14, E1: 14, a2: -170, e2: -170, A2: 14, E2: 14 },
-      { ...PRONE, t: 84, ar: 1, a1: -168, e1: -168, A1: 82, E1: 82, a2: -168, e2: -168, A2: 82, E2: 82 },
-      { ...PRONE, t: 84, ar: 1, a1: -12, e1: -12, A1: 82, E1: 82, a2: -12, e2: -12, A2: 82, E2: 82 },
+      { ...PRONE, lt: 90, t: 82, ar: 1, a1: -10, e1: -10, A1: 8, E1: 8, a2: -10, e2: -10, A2: 8, E2: 8 },
+      { ...PRONE, lt: 90, t: 82, ar: 1, a1: -12, e1: -12, A1: 82, E1: 82, a2: -12, e2: -12, A2: 82, E2: 82 },
+      { ...PRONE, lt: 90, t: 82, ar: 1, a1: -168, e1: -168, A1: 82, E1: 82, a2: -168, e2: -168, A2: 82, E2: 82 },
+      { ...PRONE, lt: 90, t: 82, ar: 1, a1: -170, e1: -170, A1: 14, E1: 14, a2: -170, e2: -170, A2: 14, E2: 14 },
+      { ...PRONE, lt: 90, t: 82, ar: 1, a1: -168, e1: -168, A1: 82, E1: 82, a2: -168, e2: -168, A2: 82, E2: 82 },
+      { ...PRONE, lt: 90, t: 82, ar: 1, a1: -12, e1: -12, A1: 82, E1: 82, a2: -12, e2: -12, A2: 82, E2: 82 },
     ] },
   },
   {
@@ -710,7 +721,7 @@ export const EXERCISES = [
     cues: ['Serre les omoplates', 'Épaules basses'],
     mistakes: ['Hausser les épaules'],
     easier: 'superman', harder: null,
-    anim: { view: 'three', anchor: 'feet', dur: 2.0, hold: 0.15, band: { to: [0.95, 1.05, 0] }, frames: [{ t: 4, ...legs(10, -10), ...arms(84, 86), A1: 8, A2: 8 }, { t: 0, ...legs(10, -10), ...arms(-42, 82), A1: 10, A2: 10 }] },
+    anim: { tempo: [1, 1.4], view: 'three', anchor: 'feet', dur: 2.0, hold: 0.15, band: { to: [0.95, 1.05, 0] }, frames: [{ t: 4, ...legs(10, -10), ...arms(84, 86), A1: 8, A2: 8 }, { t: 0, ...legs(10, -10), ...arms(-42, 82), A1: 10, A2: 10 }] },
   },
   {
     id: 'band-pull-apart', name: 'Écarté élastique', cat: 'strength', tags: ['pull', 'shoulder'], eq: 'band', impact: 'low', lvl: 1, met: 3.5,
@@ -825,7 +836,7 @@ export const EXERCISES = [
     cues: ['Tourne le buste, pas juste les coudes', 'Lentement'],
     mistakes: ['Tirer sur la nuque'],
     easier: 'crunch', harder: null,
-    anim: { view: 'three', dur: 1.6, hold: 0.1, frames: [{ t: -60, w: 22, ...HEAD, l1: 150, k1: 70, l2: 104, k2: 104 }, { t: -60, w: -22, ...HEAD, l2: 150, k2: 70, l1: 104, k1: 104 }] },
+    anim: { view: 'three', dur: 1.6, hold: 0.1, frames: [{ lt: -90, t: -52, w: 22, ...HEAD, l1: 150, k1: 70, l2: 104, k2: 104 }, { lt: -90, t: -52, w: -22, ...HEAD, l2: 150, k2: 70, l1: 104, k1: 104 }] },
   },
   {
     id: 'crunch', name: 'Crunch', cat: 'core', tags: ['core'], eq: 'none', impact: 'low', lvl: 1, met: 3.0,
@@ -834,7 +845,7 @@ export const EXERCISES = [
     cues: ['Souffle en montant', 'Regard vers les genoux'],
     mistakes: ['Tirer sur la nuque'],
     easier: 'dead-bug', harder: 'bicycle-crunch',
-    anim: { view: 'side', dur: 1.8, hold: 0.15, frames: [{ ...SUPINE_KNEES, ...arms(120, 120) }, { ...SUPINE_KNEES, t: -56, h: 10, ...arms(112, 112) }] },
+    anim: { view: 'side', dur: 1.8, hold: 0.15, frames: [{ ...SUPINE_KNEES, ...arms(120, 120) }, { ...SUPINE_KNEES, lt: -90, t: -46, h: 12, ...arms(112, 112) }] },
   },
   {
     id: 'heel-taps', name: 'Touches de talons', cat: 'core', tags: ['core'], eq: 'none', impact: 'low', lvl: 1, met: 2.8,
@@ -861,7 +872,7 @@ export const EXERCISES = [
     cues: ['Décolle le bassin', 'Pas d\'élan'],
     mistakes: ['Balancer les jambes'],
     easier: 'dead-bug', harder: 'leg-raises',
-    anim: { view: 'side', dur: 1.8, hold: 0.15, frames: [{ ...SUPINE, ...legs(180, 90), f1: 180, f2: 180 }, { ...SUPINE, t: -104, ...legs(218, 128), f1: 200, f2: 200 }] },
+    anim: { view: 'side', dur: 1.8, hold: 0.15, frames: [{ ...SUPINE, ...legs(180, 90), f1: 180, f2: 180 }, { ...SUPINE, lt: -118, t: -92, ...legs(218, 128), f1: 200, f2: 200 }] },
   },
   {
     id: 'hollow-hold', name: 'Position creuse', cat: 'core', tags: ['core'], eq: 'none', impact: 'low', lvl: 3, met: 3.0, hold: true,
@@ -870,7 +881,7 @@ export const EXERCISES = [
     cues: ['Bas du dos au sol', 'Plus les jambes sont basses, plus c\'est dur'],
     mistakes: ['Dos cambré'],
     easier: 'dead-bug', harder: null,
-    anim: { view: 'side', frames: [{ t: -74, ...arms(-104, -104), A1: 8, A2: 8, ...legs(104, 104) }] },
+    anim: { view: 'side', frames: [{ lt: -84, t: -68, ...arms(-104, -104), A1: 8, A2: 8, ...legs(104, 104) }] },
   },
   {
     id: 'russian-twist', name: 'Rotations russes', cat: 'core', tags: ['core'], eq: 'none', impact: 'low', lvl: 2, met: 3.5,
@@ -962,7 +973,7 @@ export const EXERCISES = [
     cues: ['Suis ta respiration', 'Mouvement lent'],
     mistakes: [],
     easier: null, harder: null,
-    anim: { view: 'side', anchor: 'hands', dur: 4.0, hold: 0.2, frames: [{ ...QUAD, t: 79, h: -30 }, { ...QUAD, t: 71, h: 45 }] },
+    anim: { view: 'side', anchor: 'hands', dur: 4.0, hold: 0.2, frames: [{ ...QUAD, lt: 64, t: 96, h: -30 }, { ...QUAD, lt: 98, t: 62, h: 42 }] },
   },
   {
     id: 'worlds-greatest', name: 'Fente avec rotation', cat: 'mobility', tags: ['mobilize'], eq: 'none', impact: 'low', lvl: 1, met: 3.0, side: true,
@@ -1093,6 +1104,14 @@ export const EXERCISES = [
     anim: { view: 'three', frames: [SHOULDER_STRETCH] },
   },
 ];
+
+// Tempo : en renfo et en abdos, on freine la descente (≈ 1,4 fois plus lente que la montée)
+for (const ex of EXERCISES) {
+  if (ex.cat === 'strength' || ex.cat === 'core') {
+    const t = autoTempo(ex.anim);
+    if (t) ex.anim.tempo = t;
+  }
+}
 
 export const BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 

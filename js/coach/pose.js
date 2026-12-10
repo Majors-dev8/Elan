@@ -10,6 +10,7 @@
 // Direction d'un segment = (sin θ·cos φ, −cos θ·cos φ, s·sin φ), s = +1 à droite, −1 à gauche.
 //
 // Tronc : t (tangage : 0 debout, 90 penché à l'horizontale, −90 allongé sur le dos),
+// lt (tangage du bas du dos / bassin ; absent = t, colonne droite : crunch → lt −90, t −50),
 // r (inclinaison latérale, positive vers la droite), w (rotation du buste), h (tête).
 // Racine : air (saut, m), dx, dz (décalage), dy.
 //
@@ -24,7 +25,7 @@
 //        l1 k1 L1 K1 f1 (jambe droite), l2 k2 L2 K2 f2 (jambe gauche).
 
 export const SEG = {
-  torso: 0.52, neck: 0.1, head: 0.105,
+  torso: 0.52, lumbar: 0.2, neck: 0.1, head: 0.105,
   upper: 0.29, fore: 0.27, hand: 0.045,
   thigh: 0.43, shin: 0.42, foot: 0.15,
   shoulder: 0.18, hip: 0.095,
@@ -69,14 +70,18 @@ function relDir(theta, phi, s, fwd, up, lat) {
 
 // Calcule les positions des articulations (avant ancrage au sol)
 function rawSolve(p) {
-  const t = p.t * R, r = p.r * R;
-  const up = norm([Math.sin(t) * Math.cos(r), Math.cos(t) * Math.cos(r), Math.sin(r)]);
-  let lat0 = [0, -Math.sin(r), Math.cos(r)];
-  lat0 = norm(sub(lat0, mul(up, dot(up, lat0))));
-  const lat = rotAxis(lat0, up, -p.w * R); // w > 0 : épaules tournées vers la gauche
+  const t = p.t * R, r = p.r * R, lt = (p.lt ?? p.t) * R;
+  const dirOf = (a) => norm([Math.sin(a) * Math.cos(r), Math.cos(a) * Math.cos(r), Math.sin(r)]);
+  const up = dirOf(t);   // haut du dos (poitrine)
+  const pup = dirOf(lt); // bas du dos (bassin) : différent de `up` quand la colonne se plie
+  const side0 = [0, -Math.sin(r), Math.cos(r)];
+  const lat0 = norm(sub(side0, mul(pup, dot(pup, side0))));
+  const latC = norm(sub(side0, mul(up, dot(up, side0))));
+  const lat = rotAxis(latC, up, -p.w * R); // w > 0 : épaules tournées vers la gauche
   const fwd = norm(cross(up, lat));         // direction de la poitrine
   const hip = [0, 0, 0];
-  const neck = add(hip, mul(up, SEG.torso));
+  const waist = add(hip, mul(pup, SEG.lumbar));
+  const neck = add(waist, mul(up, SEG.torso - SEG.lumbar));
   const headUp = rotAxis(up, lat, -p.h * R);
   const head = add(neck, mul(headUp, SEG.neck + SEG.head * 0.85));
   const sh1 = add(add(neck, mul(lat, SEG.shoulder)), mul(up, -0.045));
@@ -104,7 +109,7 @@ function rawSolve(p) {
     return [hp, kn, an, toe];
   };
   return {
-    hip, neck, head, up, lat, lat0, fwd, headUp,
+    hip, waist, neck, head, up, pup, lat, lat0, fwd, headUp,
     arm1: arm(sh1, p.a1, p.e1, p.A1, p.E1, 1),
     arm2: arm(sh2, p.a2, p.e2, p.A2, p.E2, -1),
     leg1: leg(hp1, p.l1, p.k1, p.L1, p.K1, p.f1, 1),
@@ -113,11 +118,11 @@ function rawSolve(p) {
 }
 
 // Rayon approximatif de chaque point (pour l'appui au sol)
-const RAD = { head: SEG.head, hand: 0.045, foot: 0.04, knee: 0.06, elbow: 0.05, hip: 0.12, neck: 0.12 };
+const RAD = { head: SEG.head, hand: 0.045, foot: 0.04, knee: 0.06, elbow: 0.05, hip: 0.12, waist: 0.11, neck: 0.12 };
 
 function contactPoints(s) {
   return [
-    [s.head, RAD.head], [s.hip, RAD.hip], [s.neck, RAD.neck],
+    [s.head, RAD.head], [s.hip, RAD.hip], [s.waist, RAD.waist], [s.neck, RAD.neck],
     [s.arm1[1], RAD.elbow], [s.arm2[1], RAD.elbow], [s.arm1[2], RAD.hand], [s.arm2[2], RAD.hand],
     [s.leg1[1], RAD.knee], [s.leg2[1], RAD.knee], [s.leg1[2], RAD.foot], [s.leg2[2], RAD.foot],
     [s.leg1[3], 0.03], [s.leg2[3], 0.03],
@@ -126,7 +131,7 @@ function contactPoints(s) {
 
 function mapAll(s, fn) {
   const o = { ...s };
-  for (const k of ['hip', 'neck', 'head']) o[k] = fn(s[k]);
+  for (const k of ['hip', 'waist', 'neck', 'head']) o[k] = fn(s[k]);
   for (const k of ['arm1', 'arm2', 'leg1', 'leg2']) o[k] = s[k].map(fn);
   return o;
 }
@@ -177,16 +182,43 @@ export function lerpPose(a, b, u) {
       o[k] = ga(a) + (ga(b) - ga(a)) * u;
       continue;
     }
-    const va = a[k] ?? b[k] ?? DEFAULT_POSE[k];
-    const vb = b[k] ?? a[k] ?? DEFAULT_POSE[k];
+    // une valeur absente d'une image vaut la valeur neutre (pas celle de l'autre image) ;
+    // pour les pieds (f), la valeur neutre est perpendiculaire au tibia
+    const neutral = (x) => (k === 'f1' || k === 'f2' ? (x['k' + k[1]] ?? 0) + 90 : k === 'lt' ? (x.t ?? 0) : DEFAULT_POSE[k]);
+    const va = a[k] ?? neutral(a) ?? b[k];
+    const vb = b[k] ?? neutral(b) ?? a[k];
     o[k] = typeof va === 'number' && typeof vb === 'number' ? va + (vb - va) * u : va;
   }
   return o;
 }
 
-const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u);
+// Courbe de vitesse « minimum jerk » : départ et arrivée en douceur, comme un geste humain
+const ease = (u) => u * u * u * (10 + u * (-15 + 6 * u));
+// Les avant-bras et la tête suivent le mouvement avec un léger retard (inertie)
+const DISTAL = new Set(['e1', 'e2', 'E1', 'E2', 'h']);
 
-// Pose à l'instant `time` (s) d'une animation { frames, dur, loop, hold }
+function sequence(anim) {
+  const f = anim.frames;
+  // cycle : la dernière image équivaut à la première (ex. 0° → 360°)
+  return anim.cycle ? f : anim.loop ? [...f, f[0]] : [...f, ...f.slice(0, -1).reverse()];
+}
+// Poids de durée de chaque transition (anim.tempo, sinon toutes égales)
+function weights(anim, segs) {
+  const w = anim.tempo;
+  if (!w) return Array(segs).fill(1);
+  return Array.from({ length: segs }, (_, i) => w[i % w.length]);
+}
+
+// Instant (s) où l'animation passe exactement par l'image n° k de la séquence
+export function frameTime(anim, k) {
+  const segs = sequence(anim).length - 1;
+  if (segs < 1) return 0; // posture tenue : une seule image
+  const w = weights(anim, segs);
+  const tot = w.reduce((a, b) => a + b, 0);
+  return (anim.dur || 1.6) * w.slice(0, Math.min(k, segs)).reduce((a, b) => a + b, 0) / tot;
+}
+
+// Pose à l'instant `time` (s) d'une animation { frames, dur, loop, cycle, hold, tempo, lag }
 export function poseAt(anim, time) {
   const frames = anim.frames;
   if (frames.length === 1) {
@@ -195,15 +227,38 @@ export function poseAt(anim, time) {
     return { ...frames[0], h: (frames[0].h || 0) + b, t: (frames[0].t || 0) + b * 0.4 };
   }
   const dur = anim.dur || 1.6;
-  // cycle : la dernière image équivaut à la première (ex. 0° → 360°)
-  const seq = anim.cycle ? frames : anim.loop ? [...frames, frames[0]] : [...frames, ...frames.slice(0, -1).reverse()];
+  const seq = sequence(anim);
   const segs = seq.length - 1;
-  const ph = (((time % dur) + dur) % dur) / dur * segs;
-  const i = Math.min(segs - 1, Math.floor(ph));
+  const w = weights(anim, segs);
+  const tot = w.reduce((a, b) => a + b, 0);
+  let x = (((time % dur) + dur) % dur) / dur * tot;
+  let i = 0;
+  while (i < segs - 1 && x >= w[i]) { x -= w[i]; i++; }
   const hold = anim.hold ?? 0.15;
-  let u = ph - i;
-  u = Math.min(1, Math.max(0, (u - hold / 2) / (1 - hold)));
-  return lerpPose(seq[i], seq[i + 1], ease(u));
+  const u = Math.min(1, Math.max(0, (x / w[i] - hold / 2) / (1 - hold)));
+  const lag = anim.lag ?? 0.12;
+  const ud = Math.min(1, Math.max(0, (u - lag) / (1 - lag)));
+  const a = seq[i], b = seq[i + 1];
+  const o = lerpPose(a, b, ease(u));
+  if (lag > 0) {
+    const d = lerpPose(a, b, ease(ud));
+    for (const k of DISTAL) if (k in d) o[k] = d[k];
+  }
+  return o;
+}
+
+// Tempo automatique d'un mouvement de force à deux images : la phase qui descend
+// (excentrique, on freine) dure plus longtemps que celle qui remonte (on pousse).
+export function autoTempo(anim) {
+  if (anim.frames.length !== 2 || anim.loop || anim.cycle || anim.tempo) return null;
+  const level = (f) => {
+    const s = solve(f, anim);
+    const pts = [s.neck, s.hip, s.arm1[2], s.arm2[2], s.leg1[1], s.leg2[1], s.leg1[2], s.leg2[2]];
+    return pts.reduce((a, q) => a + q[1], 0) / pts.length;
+  };
+  const d = level(anim.frames[1]) - level(anim.frames[0]);
+  if (Math.abs(d) < 0.025) return null;
+  return d < 0 ? [1.4, 1] : [1, 1.4];
 }
 
 // Boîte englobante d'une animation (pour cadrer la caméra)
@@ -235,7 +290,7 @@ export function rawPose(pose) {
 // (tout le corps sauf les bras, qui restent à placer)
 export function floorOf(pose) {
   const s = rawPose(pose);
-  let y = Math.min(s.hip[1] - RAD.hip, s.neck[1] - RAD.neck, s.head[1] - RAD.head);
+  let y = Math.min(s.hip[1] - RAD.hip, s.waist[1] - RAD.waist, s.neck[1] - RAD.neck, s.head[1] - RAD.head);
   for (const leg of [s.leg1, s.leg2]) {
     y = Math.min(y, leg[1][1] - RAD.knee, leg[2][1] - RAD.foot, leg[3][1] - 0.03);
   }
