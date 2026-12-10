@@ -38,7 +38,7 @@ const SECTIONS = [
     title: 'Une difficulté qui s\'adapte',
     body: [
       'Après chaque séance, tu notes ton effort de 1 à 10 (échelle de Borg). Effort × durée donne la « charge » de la séance, un outil validé pour suivre l\'entraînement.',
-      'La zone efficace se situe entre 6 et 8. En dessous, la séance suivante est un peu plus intense (plus d\'effort, moins de récupération). Au-dessus de 8 ou en cas d\'abandon, elle s\'allège.',
+      'La zone efficace se situe entre 6 et 8. En dessous, la séance suivante est un peu plus intense (plus d\'effort, moins de récupération). Au-dessus de 8, ou si tu as écourté une séance déjà difficile, elle s\'allège.',
       'L\'appli propose aussi d\'alterner les formats et conseille une séance de mobilité le lendemain d\'une séance très dure : les progrès se font pendant la récupération.',
     ],
     refs: [7],

@@ -42,9 +42,18 @@ export const RPE_LABELS = {
 export function progress(level, rpe, completed) {
   let delta = 0;
   let message;
-  if (!completed || rpe >= 9) {
+  if (rpe >= 9) {
     delta = -0.25;
     message = 'Séance très exigeante : la prochaine sera un peu plus douce.';
+  } else if (!completed) {
+    // une séance écourtée peut l'être pour d'autres raisons que la difficulté :
+    // on ne baisse que si l'effort était déjà élevé
+    if (rpe >= 7) {
+      delta = -0.25;
+      message = 'Séance écourtée et difficile : la prochaine sera un peu plus douce.';
+    } else {
+      message = 'Séance écourtée : on garde le même niveau.';
+    }
   } else if (rpe <= 5) {
     delta = 0.25;
     message = 'Trop facile ? La prochaine séance sera un cran plus intense.';

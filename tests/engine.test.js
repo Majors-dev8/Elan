@@ -96,7 +96,8 @@ test('autorégulation par l\'effort perçu', () => {
   assert.equal(progress(2, 4, true).level, 2.25);
   assert.equal(progress(2, 7, true).level, 2);
   assert.equal(progress(2, 9, true).level, 1.75);
-  assert.equal(progress(2, 6, false).level, 1.75);
+  assert.equal(progress(2, 7, false).level, 1.75); // écourtée et difficile
+  assert.equal(progress(2, 4, false).level, 2); // écourtée mais facile : pas de hausse non plus
   assert.equal(progress(1, 10, true).level, 1);
   assert.equal(progress(3.75, 2, true).level, 3.75);
 });

@@ -42,7 +42,8 @@ données sur l'appareil.
 **Autorégulation** après chaque séance :
 - RPE ≤ 5 et séance terminée → indice + 0,25 (« un cran plus dur la prochaine fois ») ;
 - RPE 6 à 8 → on garde : c'est la zone efficace ;
-- RPE ≥ 9 ou séance abandonnée → indice − 0,25.
+- RPE ≥ 9, ou séance écourtée avec un RPE ≥ 7 → indice − 0,25.
+- Séance écourtée avec un RPE < 7 → indice inchangé (l'arrêt peut venir d'autre chose que la difficulté).
 
 ### Formats de séance
 
