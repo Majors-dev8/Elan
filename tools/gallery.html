@@ -1,29 +1,43 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><title>Galerie des poses</title>
+<!-- Outil de dev : chaque exercice sur une ligne, images clés + images intermédiaires.
+     ?from=0&to=10  ?ids=squat,burpees  &view=side (force l'angle)  &mid=1 (ajoute les images à mi-chemin) -->
 <script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
 <style>
-body{font:12px sans-serif;margin:8px;background:#eef1f4}
-.g{display:grid;grid-template-columns:repeat(var(--cols,8),1fr);gap:6px}
-.c{background:#fff;border-radius:6px;padding:4px}
-.c img{width:100%;display:block}
-.c b{display:block;font-size:11px}
-</style></head><body><div class="g" id="g"></div>
+body{font:13px sans-serif;margin:8px;background:#eef1f4}
+.row{display:flex;gap:6px;align-items:stretch;margin-bottom:8px;background:#fff;border-radius:8px;padding:6px}
+.row h3{width:150px;flex:none;margin:0;font-size:13px}
+.row h3 small{display:block;color:#888;font-weight:400}
+.c{width:200px;flex:none;text-align:center;font-size:11px;color:#666}
+.c img{width:200px;height:200px;display:block;background:#f6f7f9;border-radius:6px}
+.c.mid img{opacity:.85;outline:2px dashed #ccd}
+</style></head><body><div id="g"></div>
 <script type="module">
 import { EXERCISES } from '../js/data/exercises.js';
 import { thumbnail } from '../js/coach/coach3d.js';
-const params = new URLSearchParams(location.search);
-const from = +(params.get('from')||0), to = +(params.get('to')||999);
-const only = params.get('ids')?.split(',');
-const g = document.getElementById('g'); g.style.setProperty('--cols', params.get('cols')||8);
-const list = EXERCISES.filter((e,i)=> only ? only.includes(e.id) : i>=from && i<to);
-for (const ex of list) {
-  ex.anim.frames.forEach((f, i) => {
-    const spec = { ...ex.anim, frames: [f] };
-    const url = thumbnail(ex.id + ':' + i, spec);
-    const d = document.createElement('div'); d.className='c';
-    d.innerHTML = `<img src="${url}"><b>${ex.id} #${i}</b>`;
-    g.appendChild(d);
+import { lerpPose } from '../js/coach/pose.js';
+const q = new URLSearchParams(location.search);
+const from = +(q.get('from') || 0), to = +(q.get('to') || 999);
+const only = q.get('ids')?.split(',');
+const view = q.get('view'), mid = q.has('mid');
+const g = document.getElementById('g');
+const list = EXERCISES.map((e, i) => [e, i]).filter(([e, i]) => only ? only.includes(e.id) : i >= from && i < to);
+for (const [ex, idx] of list) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<h3>${idx}. ${ex.name}<small>${ex.id} · ${ex.anim.view || 'three'}</small></h3>`;
+  const fr = ex.anim.frames;
+  const add = (pose, label, cls = '') => {
+    const spec = { ...ex.anim, frames: [pose], ...(view ? { view } : {}) };
+    const url = thumbnail(ex.id + ':' + label + ':' + (view || ''), spec);
+    const d = document.createElement('div'); d.className = 'c ' + cls;
+    d.innerHTML = `<img src="${url}">${label}`;
+    row.appendChild(d);
+  };
+  fr.forEach((f, i) => {
+    add(f, '#' + i);
+    if (mid && i < fr.length - 1) add(lerpPose(f, fr[i + 1], 0.5), `${i}→${i + 1}`, 'mid');
   });
+  g.appendChild(row);
 }
 document.body.dataset.done = '1';
 </script></body></html>

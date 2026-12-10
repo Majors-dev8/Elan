@@ -172,7 +172,7 @@ function cooldownSeconds(total) {
 
 const RAISE = ['march', 'step-jacks', 'jumping-jacks', 'shadow-boxing', 'butt-kicks', 'high-knees'];
 const MOBILIZE = ['arm-circles', 'hip-circles', 'leg-swings', 'torso-twists', 'worlds-greatest', 'inchworm', 'cat-cow'];
-const ACTIVATE = ['squat-reach', 'glute-bridge', 'good-morning', 'bird-dog', 'dead-bug', 'band-walk', 'donkey-kick'];
+const ACTIVATE = ['squat-reach', 'glute-bridge', 'good-morning', 'bird-dog', 'dead-bug', 'band-walk', 'donkey-kick', 'bridge-march'];
 
 function pickFrom(ids, opts, used, rand, n) {
   const out = [];
@@ -200,10 +200,10 @@ function buildWarmup(sec, opts, rand, focus) {
 }
 
 const STRETCH_BY_FOCUS = {
-  haut: ['chest-opener', 'childs-pose', 'side-stretch', 'cobra', 'downward-dog'],
-  bas: ['quad-stretch', 'hamstring-stretch', 'hip-flexor-stretch', 'figure-four', 'downward-dog'],
+  haut: ['chest-opener', 'shoulder-stretch', 'childs-pose', 'side-stretch', 'cobra', 'downward-dog'],
+  bas: ['quad-stretch', 'hamstring-stretch', 'hip-flexor-stretch', 'figure-four', 'calf-stretch', 'downward-dog'],
   abdos: ['cobra', 'childs-pose', 'side-stretch', 'hip-flexor-stretch', 'hamstring-stretch'],
-  default: ['quad-stretch', 'hamstring-stretch', 'hip-flexor-stretch', 'chest-opener', 'childs-pose', 'figure-four', 'cobra', 'side-stretch'],
+  default: ['quad-stretch', 'hamstring-stretch', 'hip-flexor-stretch', 'chest-opener', 'childs-pose', 'figure-four', 'cobra', 'side-stretch', 'calf-stretch', 'shoulder-stretch'],
 };
 
 function buildCooldown(sec, opts, rand, focus) {

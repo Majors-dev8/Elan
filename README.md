@@ -12,7 +12,7 @@ Le pourquoi des choix (méthode, études, structure des séances) est détaillé
 - **Lecteur** plein écran, avec une couleur par phase, le coach 3D (rotation au doigt), la voix, les bips, la musique et l'exercice suivant pendant la récupération. La séance peut être reprise après une interruption.
 - **Bilan** : effort ressenti de 1 à 10. Cette note ajuste automatiquement la difficulté des séances suivantes.
 - **Progrès** : minutes par semaine par rapport à l'objectif OMS, calendrier de régularité, poids et tour de taille, bilan de forme (pompes, squats, gainage).
-- **91 exercices** avec consignes, erreurs fréquentes, variantes plus faciles et plus difficiles.
+- **104 exercices** avec consignes, erreurs fréquentes, variantes plus faciles et plus difficiles.
 - Fonctionne **hors ligne** une fois installée. Les données restent sur le téléphone (export et import possibles depuis le profil).
 
 ## Installer sur le téléphone
@@ -36,7 +36,9 @@ En local, le service worker est désactivé, sauf avec `?sw` dans l'adresse, pou
 
 Outils de développement :
 
-- `tools/gallery.html` : toutes les poses du coach, pour régler les animations (`?ids=squat,burpees`).
+- `tools/gallery.html` : toutes les poses du coach, pour régler les animations (`?ids=squat,burpees`, `&mid` pour les images intermédiaires, `&view=side` pour forcer la caméra).
+- `node tools/check-poses.js [ids]` : contrôle automatique des poses (genoux en hyperextension, membres sous le sol, dans le buste ou l'un dans l'autre).
+- `node tools/probe.js '<pose json>'` : positions des articulations d'une pose.
 - `tools/icon.html` : rendu des icônes.
 
 ## Structure
