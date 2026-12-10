@@ -342,6 +342,7 @@ export class Coach {
     this.spec = spec;
     if (this.props) { this.scene.remove(this.props); this.props.traverse((m) => m.geometry?.dispose()); }
     this.props = buildProps(spec);
+    this.props.scale.z = this.mirror ? -1 : 1;
     this.scene.add(this.props);
     this.bounds = animBounds(spec);
     // inclure les accessoires dans le cadrage
@@ -353,6 +354,19 @@ export class Coach {
     this.time = 0;
     this._frame();
     this._render();
+  }
+
+  // miroir gauche/droite (exercices unilatéraux : deuxième côté)
+  setMirror(m) {
+    this.mirror = !!m;
+    this.body.scale.z = m ? -1 : 1;
+    if (this.props) this.props.scale.z = m ? -1 : 1;
+  }
+
+  // vue absolue : 'three' (3/4), 'side' (profil), 'front' (face)
+  setView(v) {
+    this.yawOffset = (VIEWS[v] ?? VIEWS.three) - (VIEWS[this.spec?.view] ?? VIEWS.three);
+    if (!this.running) { this._frame(); this._render(); }
   }
 
   _frameCamera() {

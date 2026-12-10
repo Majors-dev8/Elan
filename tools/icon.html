@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<!-- Outil de dev : rendu des icônes de l'appli. ?size=512&pad=0.12 -->
+<style>
+@font-face { font-family: 'BS'; src: url(../fonts/big-shoulders-display-latin-900-normal.woff2) format('woff2'); font-weight: 900; }
+html, body { margin: 0; background: transparent; }
+.ic { position: relative; background: #1B1E33; overflow: hidden; display: grid; place-items: center; }
+.in { position: relative; display: flex; flex-direction: column; align-items: center; }
+.e { font-family: 'BS'; font-weight: 900; color: #EEF1F4; line-height: 0.78; letter-spacing: -0.02em; }
+.rb { display: flex; gap: 3%; width: 100%; }
+.rb i { display: block; height: 100%; border-radius: 999px; }
+</style></head>
+<body>
+<div class="ic" id="ic"><div class="in" id="in"><div class="e" id="e">É</div><div class="rb" id="rb">
+<i style="flex:2;background:#F2A81D"></i><i style="flex:3;background:#E8335F"></i><i style="flex:1.4;background:#1E96C8"></i><i style="flex:3;background:#E8335F"></i><i style="flex:1.6;background:#2FAF83"></i>
+</div></div></div>
+<script>
+const q = new URLSearchParams(location.search);
+const S = +q.get('size') || 512, pad = +(q.get('pad') || 0.14);
+const ic = document.getElementById('ic'); ic.style.width = ic.style.height = S + 'px';
+const inner = S * (1 - 2 * pad);
+document.getElementById('e').style.fontSize = (inner * 0.86) + 'px';
+const rb = document.getElementById('rb'); rb.style.height = (inner * 0.075) + 'px'; rb.style.marginTop = (inner * 0.07) + 'px';
+const inn = document.getElementById('in'); inn.style.width = (inner * 0.62) + 'px'; inn.style.transform = 'translateY(' + (inner * 0.09) + 'px)';
+document.fonts.ready.then(() => document.body.dataset.done = 1);
+</script></body></html>
